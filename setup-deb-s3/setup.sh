@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -ex
+set -exo pipefail
 
 if [ "$(id --user)" -eq "0" ]; then
     sudocmd=""
@@ -42,20 +42,19 @@ if [ "$SUPPORTED" == "true" ]; then
     echo "Supported distro codename: $DISTRO_CODENAME"
 
     KEY_URL="https://deb-s3.github.io/deb-s3/gpg.key"
-    SOURCE="deb https://deb-s3.github.io/deb-s3 deb-s3 main"
-    #SOURCE="deb http://deb-s3-repo.s3.us-east-2.amazonaws.com/${DISTRO_ID,,}/ $DISTRO_CODENAME main"
+    SOURCE="deb [signed-by=/usr/share/keyrings/deb-s3-archive-keyring.gpg] https://deb-s3.github.io/deb-s3 deb-s3 main"
 
-    $sudocmd apt-get update || true
-    $sudocmd apt-get -y install wget
-    #$sudocmd wget -O /etc/apt/trusted.gpg.d/deb-s3-archive-keyring.gpg "$KEY_URL"
-    $sudocmd wget -O /etc/apt/trusted.gpg.d/deb-s3-keyring.asc "$KEY_URL"
-    echo "$SOURCE" | $sudocmd tee -a /etc/apt/sources.list
-    $sudocmd apt-get update || true
+    $sudocmd apt-get update
+    $sudocmd apt-get -y install wget ca-certificates gnupg
+    wget -qO- "$KEY_URL" | $sudocmd gpg --dearmor --yes -o /usr/share/keyrings/deb-s3-archive-keyring.gpg
+    $sudocmd chmod 644 /usr/share/keyrings/deb-s3-archive-keyring.gpg
+    echo "$SOURCE" | $sudocmd tee /etc/apt/sources.list.d/deb-s3.list
+    $sudocmd apt-get update -o APT::Update::Error-Mode=any
     $sudocmd apt-get -y install deb-s3
 else
     echo "Unsupported distro codename: $DISTRO_CODENAME, falling back to gem install"
 
     $sudocmd apt-get update || true
-    $sudocmd apt-get -y install ruby
+    $sudocmd apt-get -y install ruby gnupg
     $sudocmd gem install deb-s3
 fi
