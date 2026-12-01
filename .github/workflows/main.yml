@@ -14,12 +14,10 @@ jobs:
     uses: ./.github/workflows/cpp-module-build.yml
     with:
       build: true
+      publish: false
       build-architecture: ${{ matrix.architecture }}
       working-folder: tests/cpp_project
       component-name: resolute
-    secrets:
-      aws-access-key-id: ${{ secrets.APT_REPO_AWS_ACCESS_KEY_ID }}
-      aws-secret-access-key: ${{ secrets.APT_REPO_AWS_SECRET_ACCESS_KEY }}
   test-dockerhub:
     if: github.event_name != 'pull_request'
     uses: usdot-fhwa-stol/actions/.github/workflows/dockerhub.yml@main

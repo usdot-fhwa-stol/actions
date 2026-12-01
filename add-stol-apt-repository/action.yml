@@ -16,9 +16,13 @@ runs:
   using: 'composite'
   steps:
     - name: Add STOL apt repository
+      env:
+        CODENAME: ${{ inputs.codename }}
+        COMPONENT: ${{ inputs.component }}
+        UPDATE: ${{ inputs.update }}
       shell: bash
       run: |
-        repo="deb [trusted=yes] http://s3.amazonaws.com/stol-apt-repository ${{ inputs.codename }} ${{ inputs.component }}"
+        repo="deb [signed-by=/usr/share/keyrings/stol-apt-repository.gpg] https://s3.amazonaws.com/stol-apt-repository $CODENAME $COMPONENT"
         list="/etc/apt/sources.list.d/stol-apt-repository.list"
 
         if [ "$(id --user)" -eq "0" ]; then
@@ -27,10 +31,17 @@ runs:
           sudocmd="sudo"
         fi
 
+        if [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
+          $sudocmd apt-get update -o APT::Update::Error-Mode=any
+          $sudocmd apt-get -y install ca-certificates
+        fi
+
+        $sudocmd install -m 644 "$GITHUB_ACTION_PATH/stol-apt-repository.gpg" /usr/share/keyrings/stol-apt-repository.gpg
+
         # Write the repo to list file
         echo "$repo" | $sudocmd tee "$list"
 
         # Optionally run apt-get update
-        if [ "${{ inputs.update }}" == "true" ]; then
-          $sudocmd apt-get update
+        if [ "$UPDATE" == "true" ]; then
+          $sudocmd apt-get update -o APT::Update::Error-Mode=any
         fi

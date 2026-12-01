@@ -7,6 +7,11 @@ on:
         description: 'Run a build'
         required: true
         type: boolean
+      publish:
+        description: 'Publish Debian packages'
+        required: false
+        type: boolean
+        default: true
       build-architecture:
         description: 'Build architecture, defaults x64, see the carma-builds project for supported architectures'
         required: false
@@ -26,15 +31,23 @@ on:
         description: 'The component of the APT repository. This should be equivalent to ubuntu distribution code name that this artifact supports'
         required: true
         type: string
+      gpg-key-fingerprint:
+        description: 'Full fingerprint of the expected STOL signing key'
+        required: false
+        type: string
       working-folder:
         description: 'Working folder to build in'
         type: string
         required: false
     secrets:
       aws-access-key-id:
-        required: true
+        required: false
       aws-secret-access-key:
-        required: true
+        required: false
+      gpg-private-key:
+        required: false
+      gpg-passphrase:
+        required: false
 
 jobs:
   image-name-get:
@@ -85,7 +98,7 @@ jobs:
             ${{ inputs.working-folder }}/build*/_packages/*.deb
 
   deb-s3-upload:
-    if: ${{ inputs.build }}
+    if: ${{ inputs.build && inputs.publish }}
     runs-on: ubuntu-latest
     needs:
       - cpp-module-build
@@ -98,5 +111,8 @@ jobs:
           artifact-name: deb-packages-${{ inputs.build-architecture }}-${{ inputs.build-image-tag }}-${{ needs.cpp-module-build.outputs.folder_name }}
           aws-access-key-id: ${{ secrets.aws-access-key-id }}
           aws-secret-access-key: ${{ secrets.aws-secret-access-key }}
+          gpg-private-key: ${{ secrets.gpg-private-key }}
+          gpg-key-fingerprint: ${{ inputs.gpg-key-fingerprint || vars.APT_REPO_GPG_KEY_FINGERPRINT }}
           bucket-codename: ${{ inputs.bucket-codename }}
           component-name: ${{ inputs.component-name }}
+          gpg-passphrase: ${{ secrets.gpg-passphrase }}
