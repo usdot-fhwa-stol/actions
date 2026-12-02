@@ -7,11 +7,6 @@ on:
         description: 'Run a build'
         required: true
         type: boolean
-      publish:
-        description: 'Publish Debian packages'
-        required: false
-        type: boolean
-        default: true
       build-architecture:
         description: 'Build architecture, defaults x64, see the carma-builds project for supported architectures'
         required: false
@@ -31,23 +26,19 @@ on:
         description: 'The component of the APT repository. This should be equivalent to ubuntu distribution code name that this artifact supports'
         required: true
         type: string
-      gpg-key-fingerprint:
-        description: 'Full fingerprint of the expected STOL signing key'
-        required: false
-        type: string
       working-folder:
         description: 'Working folder to build in'
         type: string
         required: false
     secrets:
       aws-access-key-id:
-        required: false
+        required: true
       aws-secret-access-key:
-        required: false
+        required: true
       gpg-private-key:
-        required: false
+        required: true
       gpg-passphrase:
-        required: false
+        required: true
 
 jobs:
   image-name-get:
@@ -98,7 +89,7 @@ jobs:
             ${{ inputs.working-folder }}/build*/_packages/*.deb
 
   deb-s3-upload:
-    if: ${{ inputs.build && inputs.publish }}
+    if: ${{ inputs.build }}
     runs-on: ubuntu-latest
     needs:
       - cpp-module-build
@@ -112,7 +103,7 @@ jobs:
           aws-access-key-id: ${{ secrets.aws-access-key-id }}
           aws-secret-access-key: ${{ secrets.aws-secret-access-key }}
           gpg-private-key: ${{ secrets.gpg-private-key }}
-          gpg-key-fingerprint: ${{ inputs.gpg-key-fingerprint || vars.APT_REPO_GPG_KEY_FINGERPRINT }}
+          gpg-key-fingerprint: ${{ vars.APT_REPO_GPG_KEY_FINGERPRINT }}
           bucket-codename: ${{ inputs.bucket-codename }}
           component-name: ${{ inputs.component-name }}
           gpg-passphrase: ${{ secrets.gpg-passphrase }}
