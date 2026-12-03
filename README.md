@@ -50,13 +50,13 @@ There are resuable workflows included in this repository.
 
 Run a C++ build for STOL projects using the [carma-builds](https://github.com/usdot-fhwa-stol/carma-builds) Docker container.  Includes git revision info in the Debian package name for non-tag builds.
 
-Building and publishing run when `build` is enabled.  Callers must pass all four publishing secrets: `aws-access-key-id`, `aws-secret-access-key`, `gpg-private-key` and `gpg-passphrase`.  The signing fingerprint comes from the `APT_REPO_GPG_KEY_FINGERPRINT` configuration variable.
+Building and publishing run when `build` is enabled.  Callers must pass all five publishing secrets: `aws-access-key-id`, `aws-secret-access-key`, `gpg-private-key`, `gpg-passphrase` and `gpg-key-fingerprint`.  The signing fingerprint comes from the `APT_REPO_GPG_KEY_FINGERPRINT` secret.
 
-GitHub Actions secrets and variable used by callers:
+GitHub Actions secrets used by callers:
 
 * Secret `APT_REPO_GPG_PRIVATE_KEY` passed as `gpg-private-key`.
 * Secret `APT_REPO_GPG_PASSPHRASE` passed as `gpg-passphrase`.
-* Variable `APT_REPO_GPG_KEY_FINGERPRINT` supplies the signing key fingerprint.
+* Secret `APT_REPO_GPG_KEY_FINGERPRINT` passed as `gpg-key-fingerprint`.
 
 See [cpp-module-build.yml](.github/workflows/cpp-module-build.yml).
 

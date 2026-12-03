@@ -39,6 +39,8 @@ on:
         required: true
       gpg-passphrase:
         required: true
+      gpg-key-fingerprint:
+        required: true
 
 jobs:
   image-name-get:
@@ -103,7 +105,7 @@ jobs:
           aws-access-key-id: ${{ secrets.aws-access-key-id }}
           aws-secret-access-key: ${{ secrets.aws-secret-access-key }}
           gpg-private-key: ${{ secrets.gpg-private-key }}
-          gpg-key-fingerprint: ${{ vars.APT_REPO_GPG_KEY_FINGERPRINT }}
+          gpg-key-fingerprint: ${{ secrets.gpg-key-fingerprint }}
           bucket-codename: ${{ inputs.bucket-codename }}
           component-name: ${{ inputs.component-name }}
           gpg-passphrase: ${{ secrets.gpg-passphrase }}

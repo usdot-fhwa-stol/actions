@@ -31,6 +31,7 @@ runs:
           sudocmd="sudo"
         fi
 
+        # Install CA certificates if needed for HTTPS access.
         if [ ! -s /etc/ssl/certs/ca-certificates.crt ]; then
           $sudocmd apt-get update -o APT::Update::Error-Mode=any
           $sudocmd apt-get -y install ca-certificates
