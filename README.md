@@ -4,7 +4,11 @@ These actions are commonly used steps in STOL's GitHub workflows.
 
 ## add-stol-apt-repository
 
-Add STOL apt repository to `/etc/apt/sources.list.d`.
+Add STOL apt repository to `/etc/apt/sources.list.d` using HTTPS.  Installs the bundled STOL public key, `stol-apt-repository.gpg`, into `/usr/share/keyrings` and uses `signed-by` for GPG verification of repository metadata.  See Debian's [apt-secure documentation](https://manpages.debian.org/stable/apt/apt-secure.8.en.html).
+
+Key fingerprint: `C6DC6F0020EB08256FD0ED127F8275AA1F131E1B`.
+
+The public key must be updated in consuming repositories before key expiration or rotation.
 
 See [action.yml](add-stol-apt-repository/action.yml).
 
@@ -13,6 +17,14 @@ See [action.yml](add-stol-apt-repository/action.yml).
 Build a typical STOL C++ library using the library's build.sh script.  Can pass in suffix info for Debian package name.
 
 See [action.yml](build-cpp-library/action.yml).
+
+## deb-s3-upload
+
+Publish Debian packages using [deb-s3](https://github.com/deb-s3/deb-s3#readme), signing repository metadata with the supplied GPG private key.  Requires AWS credentials, the signing key fingerprint and the key's passphrase.
+
+The STOL APT repository signing key is RSA 4096, for signing only, and expires on November 30, 2029 (UTC).  The key is passphrase-protected.
+
+See [action.yml](deb-s3-upload/action.yml).
 
 ## setup-deb-s3
 
@@ -37,6 +49,14 @@ There are resuable workflows included in this repository.
 ## cpp-module-build
 
 Run a C++ build for STOL projects using the [carma-builds](https://github.com/usdot-fhwa-stol/carma-builds) Docker container.  Includes git revision info in the Debian package name for non-tag builds.
+
+Building and publishing run when `build` is enabled.  Callers must pass all five publishing secrets: `aws-access-key-id`, `aws-secret-access-key`, `gpg-private-key`, `gpg-passphrase` and `gpg-key-fingerprint`.  The signing fingerprint comes from the `APT_REPO_GPG_KEY_FINGERPRINT` secret.
+
+GitHub Actions secrets used by callers:
+
+* Secret `APT_REPO_GPG_PRIVATE_KEY` passed as `gpg-private-key`.
+* Secret `APT_REPO_GPG_PASSPHRASE` passed as `gpg-passphrase`.
+* Secret `APT_REPO_GPG_KEY_FINGERPRINT` passed as `gpg-key-fingerprint`.
 
 See [cpp-module-build.yml](.github/workflows/cpp-module-build.yml).
 

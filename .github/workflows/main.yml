@@ -11,15 +11,19 @@ jobs:
     strategy:
       matrix:
         architecture: [x64, armhf, arm64]
-    uses: usdot-fhwa-stol/actions/.github/workflows/cpp-module-build.yml@main
+    # Test the reusable workflow from the same commit as this CI run.
+    uses: ./.github/workflows/cpp-module-build.yml
     with:
       build: true
       build-architecture: ${{ matrix.architecture }}
       working-folder: tests/cpp_project
-      component-name: focal
+      component-name: resolute
     secrets:
       aws-access-key-id: ${{ secrets.APT_REPO_AWS_ACCESS_KEY_ID }}
       aws-secret-access-key: ${{ secrets.APT_REPO_AWS_SECRET_ACCESS_KEY }}
+      gpg-private-key: ${{ secrets.APT_REPO_GPG_PRIVATE_KEY }}
+      gpg-passphrase: ${{ secrets.APT_REPO_GPG_PASSPHRASE }}
+      gpg-key-fingerprint: ${{ secrets.APT_REPO_GPG_KEY_FINGERPRINT }}
   test-dockerhub:
     if: github.event_name != 'pull_request'
     uses: usdot-fhwa-stol/actions/.github/workflows/dockerhub.yml@main

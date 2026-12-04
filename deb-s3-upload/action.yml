@@ -10,6 +10,15 @@ inputs:
   aws-secret-access-key:
     description: 'AWS secret access key'
     required: true
+  gpg-private-key:
+    description: 'STOL private signing key'
+    required: true
+  gpg-passphrase:
+    description: 'Passphrase for the STOL private signing key'
+    required: true
+  gpg-key-fingerprint:
+    description: 'Full fingerprint of the expected STOL signing key'
+    required: true
   aws-bucket-name:
     description: 'AWS bucket name, defaults to stol-apt-repository'
     default: 'stol-apt-repository'
@@ -37,28 +46,88 @@ runs:
         AWS_ACCESS_KEY_ID: ${{ inputs.aws-access-key-id }}
         AWS_SECRET_ACCESS_KEY: ${{ inputs.aws-secret-access-key }}
         AWS_BUCKET_NAME: ${{ inputs.aws-bucket-name }}
+        BUCKET_CODENAME: ${{ inputs.bucket-codename }}
+        ARTIFACT_NAME: ${{ inputs.artifact-name }}
+        COMPONENT_NAME: ${{ inputs.component-name }}
+        INPUT_ARCHITECTURE: ${{ inputs.architecture }}
+        GPG_PRIVATE_KEY: ${{ inputs.gpg-private-key }}
+        GPG_PASSPHRASE: ${{ inputs.gpg-passphrase }}
+        GPG_KEY_FINGERPRINT: ${{ inputs.gpg-key-fingerprint }}
       shell: bash
       run: |
-        if [ -z "${{ inputs.bucket-codename }}" ]; then
-          CODENAME=$(${GITHUB_ACTION_PATH}/determine_codename.sh)
+        set -eo pipefail
+        # Validate publishing credentials before modifying the S3 repository.
+        if [ -z "${AWS_ACCESS_KEY_ID:-}" ] || [ -z "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+          echo "AWS access key ID and secret access key are required" >&2
+          exit 1
+        fi
+        if [ -z "${GPG_PRIVATE_KEY:-}" ] || [ -z "${GPG_KEY_FINGERPRINT:-}" ] || [ -z "${GPG_PASSPHRASE:-}" ]; then
+          echo "Signing key, fingerprint and passphrase are required" >&2
+          exit 1
+        fi
+        # Reject multiline passphrases because GPG reads the first line of the file.
+        if [[ "$GPG_PASSPHRASE" == *$'\n'* || "$GPG_PASSPHRASE" == *$'\r'* ]]; then
+          echo "Signing passphrase must not contain newline characters" >&2
+          exit 1
+        fi
+        # Normalize and validate the expected signing key fingerprint.
+        GPG_KEY_FINGERPRINT=${GPG_KEY_FINGERPRINT^^}
+        if [[ ! "$GPG_KEY_FINGERPRINT" =~ ^([A-F0-9]{40}|[A-F0-9]{64})$ ]]; then
+          echo "Invalid signing key fingerprint" >&2
+          exit 1
+        fi
+        # Create an isolated GPG keyring and clean it up when the script exits.
+        GNUPGHOME=$(mktemp -d)
+        export GNUPGHOME
+        trap 'gpgconf --kill gpg-agent || true; rm -rf -- "$GNUPGHOME"' EXIT
+        chmod 700 "$GNUPGHOME"
+        # Store the passphrase in a restricted temporary file.
+        install -m 600 /dev/null "$GNUPGHOME/passphrase"
+        printf '%s' "$GPG_PASSPHRASE" > "$GNUPGHOME/passphrase"
+        unset GPG_PASSPHRASE
+        # Import the signing key into the temporary keyring.
+        printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --no-tty --import
+        unset GPG_PRIVATE_KEY
+        # Confirm the imported private key matches the expected fingerprint.
+        if ! gpg --batch --with-colons --fingerprint --list-secret-keys "$GPG_KEY_FINGERPRINT" |
+          awk -F: '$1 == "sec" { primary = 1; next } primary && $1 == "fpr" { print $10; primary = 0 }' |
+          grep -Fxq -- "$GPG_KEY_FINGERPRINT"; then
+          echo "Imported private key does not match the expected fingerprint" >&2
+          exit 1
+        fi
+        # Verify that signing works before uploading packages.
+        printf 'Signing preflight\n' | gpg --batch --no-tty --pinentry-mode loopback \
+          --passphrase-file "$GNUPGHOME/passphrase" \
+          --local-user "$GPG_KEY_FINGERPRINT" --detach-sign --output "$GNUPGHOME/preflight.sig"
+
+        # Determine the repository channel from the input or Git reference.
+        if [ -z "$BUCKET_CODENAME" ]; then
+          CODENAME=$("${GITHUB_ACTION_PATH}/determine_codename.sh")
         else
-          CODENAME=${{ inputs.bucket-codename }}
+          CODENAME="$BUCKET_CODENAME"
         fi
         echo "Using CODENAME: $CODENAME"
-        echo "Inputs : ${{ inputs.artifact-name }}"
-        echo "Inputs : ${{ inputs.build-architecture }}"
-        if [ -z "${{ inputs.architecture }}" ]; then
-          if [[ "${{ inputs.artifact-name }}" == *"arm64"* ]]; then
+        echo "Inputs : $ARTIFACT_NAME"
+        # Determine the Debian package architecture.
+        if [ -z "$INPUT_ARCHITECTURE" ]; then
+          if [[ "$ARTIFACT_NAME" == *"arm64"* ]]; then
             ARCHITECTURE="arm64"
-          elif [[ "${{ inputs.artifact-name }}" == *"amd64"* || "${{ inputs.artifact-name }}" == *"x64"* ]]; then
+          elif [[ "$ARTIFACT_NAME" == *"amd64"* || "$ARTIFACT_NAME" == *"x64"* ]]; then
             ARCHITECTURE="amd64"
-          elif [[ "${{ inputs.artifact-name }}" == *"armhf"* ]]; then
+          elif [[ "$ARTIFACT_NAME" == *"armhf"* ]]; then
             ARCHITECTURE="armhf"
           else
             echo "Unknown architecture"
+            exit 1
           fi
         else
-          ARCHITECTURE=${{ inputs.architecture }}
+          ARCHITECTURE="$INPUT_ARCHITECTURE"
         fi
         echo "Using architecture : $ARCHITECTURE"
-        find deb-packages -name "*.deb" -print0 | xargs -0 deb-s3 upload --origin=${{ env.AWS_BUCKET_NAME }} --codename ${CODENAME} --component ${{ inputs.component-name }} --bucket ${{ env.AWS_BUCKET_NAME }} --arch ${ARCHITECTURE}
+        # Confirm that Debian packages are available for publishing.
+        if [ -z "$(find deb-packages -type f -name '*.deb' -print -quit)" ]; then
+          echo "No .deb files found in deb-packages" >&2
+          exit 1
+        fi
+        # Publish packages and sign the repository metadata.
+        find deb-packages -name "*.deb" -print0 | xargs -0 deb-s3 upload --origin="$AWS_BUCKET_NAME" --codename "$CODENAME" --component "$COMPONENT_NAME" --bucket "$AWS_BUCKET_NAME" --arch "$ARCHITECTURE" --sign="$GPG_KEY_FINGERPRINT" --gpg-options="--batch --no-tty --pinentry-mode loopback --passphrase-file \"$GNUPGHOME/passphrase\""

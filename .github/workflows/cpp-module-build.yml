@@ -16,7 +16,7 @@ on:
         description: 'Build image tag for ghcr.io/usdot-fhwa-stol/carma-builds'
         required: false
         type: string
-        default: 'focal'
+        default: 'resolute'
       bucket-codename:
         description: 'Bucket codename, defaults to null, which will determine the codename using determine_codename.sh'
         required: false
@@ -34,6 +34,12 @@ on:
       aws-access-key-id:
         required: true
       aws-secret-access-key:
+        required: true
+      gpg-private-key:
+        required: true
+      gpg-passphrase:
+        required: true
+      gpg-key-fingerprint:
         required: true
 
 jobs:
@@ -98,5 +104,8 @@ jobs:
           artifact-name: deb-packages-${{ inputs.build-architecture }}-${{ inputs.build-image-tag }}-${{ needs.cpp-module-build.outputs.folder_name }}
           aws-access-key-id: ${{ secrets.aws-access-key-id }}
           aws-secret-access-key: ${{ secrets.aws-secret-access-key }}
+          gpg-private-key: ${{ secrets.gpg-private-key }}
+          gpg-key-fingerprint: ${{ secrets.gpg-key-fingerprint }}
           bucket-codename: ${{ inputs.bucket-codename }}
           component-name: ${{ inputs.component-name }}
+          gpg-passphrase: ${{ secrets.gpg-passphrase }}
