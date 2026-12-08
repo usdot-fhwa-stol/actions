@@ -8,7 +8,7 @@ Add STOL apt repository to `/etc/apt/sources.list.d` using HTTPS.  Installs the 
 
 Key fingerprint: `C6DC6F0020EB08256FD0ED127F8275AA1F131E1B`.
 
-The public key must be updated in consuming repositories before key expiration or rotation.
+Other consumers can download the public key from the [central public key URL](https://raw.githubusercontent.com/usdot-fhwa-stol/actions/main/add-stol-apt-repository/stol-apt-repository.gpg). Installed keyrings must be refreshed during key rotation.
 
 See [action.yml](add-stol-apt-repository/action.yml).
 
