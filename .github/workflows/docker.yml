@@ -67,10 +67,11 @@ jobs:
           context: ${{ inputs.context }}
           file: ${{ inputs.file }}
           build-args: |
-            TOKEN=${{ secrets.GH_PAT }}
             DOCKER_ORG=${{ steps.docker-org-and-tag.outputs.docker_organization }}
             DOCKER_TAG=${{ steps.docker-org-and-tag.outputs.docker_image_tag }}
             GIT_BRANCH=${{ steps.determine-base-branch.outputs.git_branch}}
-            ACCESS_ID=${{ secrets.ACCESS_ID}}
-            SECRET_KEY=${{ secrets.SECRET_KEY}}
             ${{ inputs.additional_build_args }}
+          secrets: |
+            ${{ secrets.GH_PAT && format('GH_PAT={0}', secrets.GH_PAT) || '' }}
+            ${{ secrets.ACCESS_ID && format('ACCESS_ID={0}', secrets.ACCESS_ID) || '' }}
+            ${{ secrets.SECRET_KEY && format('SECRET_KEY={0}', secrets.SECRET_KEY) || '' }}
